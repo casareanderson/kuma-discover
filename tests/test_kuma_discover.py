@@ -236,3 +236,31 @@ def test_kuma_login_retries_on_timeout():
     with pytest.raises(ValueError):
         Kuma("http://k", "u", "p", api_cls=Bad)
     assert len(calls) == 1                          # wrong password is not retried
+
+
+def test_kuma_login_retries_connection_errors_with_backoff(monkeypatch):
+    from kuma_discover import kuma
+
+    sleeps = []
+    monkeypatch.setattr(kuma.time, "sleep", sleeps.append)
+
+    class ConnectionError_(Exception):
+        pass
+    ConnectionError_.__name__ = "ConnectionError"
+    calls = []
+
+    class Api:
+        def __init__(self, url, timeout):
+            pass
+
+        def login(self, u, p):
+            calls.append(1)
+            if len(calls) < 3:
+                raise ConnectionError_()
+
+        def disconnect(self):
+            pass
+
+    kuma.Kuma("http://k", "u", "p", api_cls=Api)
+    assert len(calls) == 3
+    assert sleeps == [1, 1]                         # spaced-out fresh connections between attempts

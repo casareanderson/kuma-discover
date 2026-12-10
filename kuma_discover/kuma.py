@@ -1,6 +1,8 @@
 """Thin wrapper over uptime-kuma-api: login, list monitors, add one monitor and read it back."""
 from __future__ import annotations
 
+import time
+
 
 class Kuma:
     def __init__(self, url: str, username: str, password: str, api_cls=None, tries: int = 3):
@@ -15,8 +17,10 @@ class Kuma:
                 return
             except Exception as e:  # noqa: BLE001
                 self.close()
-                if attempt == tries or "Timeout" not in type(e).__name__:
+                name = type(e).__name__
+                if attempt == tries or not ("Timeout" in name or "Connection" in name):
                     raise
+                time.sleep(1)
 
     def monitors(self) -> list[dict]:
         return self.api.get_monitors()
